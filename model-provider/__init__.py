@@ -40,6 +40,15 @@ class OmniRouteProfile(ProviderProfile):
         return self._configured_base_url()
 
     def get_model_context_length(self, model):
+        try:
+            from agent.model_metadata_http import is_offline
+        except ImportError:
+            # Older Hermes releases do not have an offline resolver.
+            pass
+        else:
+            if is_offline():
+                return None
+
         from agent.model_metadata import _resolve_custom_endpoint_context_length
         from agent.web_search_provider import get_provider_env
 
