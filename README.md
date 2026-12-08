@@ -20,8 +20,8 @@ describes how the two packages will become one once Hermes ships support.
 Tested with **Hermes v0.23.1** and **OmniRoute 3.8.54**. Voice and video are outside
 this integration's current capabilities.
 
-See the [changelog](CHANGELOG.md) and [first-release notes](docs/releases/v0.1.0.md)
-for the included plugin versions, fixes and compatibility limits.
+See the [v0.1.1 release notes](docs/releases/v0.1.1.md) for plugin versions,
+fixes and update instructions. The [changelog](CHANGELOG.md) lists earlier releases.
 
 ## Install
 

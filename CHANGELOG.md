@@ -7,10 +7,32 @@ contents; publication is recorded in GitHub Releases.
 
 ## Unreleased
 
+## v0.1.1
+
+| Plugin | Version |
+| --- | --- |
+| `hermes-omniroute-provider` | 0.2.2 |
+| `hermes-omniroute-backend` | 0.2.3 |
+
+### Fixed
+
+- Let Hermes use a saved OmniRoute context limit when displaying an idle chat.
+  The plugin skips endpoint configuration, credentials and catalog reads during
+  offline lookups. Active chats continue to use authenticated catalog discovery.
+  With no saved endpoint limit, Hermes can still show its generic fallback.
+
+### Documentation
+
+- Add the Echo-Core MIT license, the development testing guide and the unified
+  plugin roadmap.
+
 ### Development
 
 - Give GitHub up to one minute to expose a newly published release before the
   final check fails. Retry only missing-release reads; never repeat publication.
+
+See the [v0.1.1 release notes](docs/releases/v0.1.1.md) for updating and the
+remaining idle context limitation.
 
 ## v0.1.0
 

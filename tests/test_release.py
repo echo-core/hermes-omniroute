@@ -24,16 +24,19 @@ class ReleaseNotes(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for name in [
-            "docs/releases/v0.1.0.md",
-            "CHANGELOG.md",
-            "README.md",
-            "model-provider/plugin.yaml",
-            "backend/plugin.yaml",
-        ]:
+        for name in ("docs/releases/v0.1.0.md", "README.md"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
+
+        # Keep the published release fixture independent of later version bumps.
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        first_release = changelog.index("## v0.1.0\n")
+        (self.root / "CHANGELOG.md").write_text(f"# Changelog\n\n{changelog[first_release:]}")
+        for directory, version in (("model-provider", "0.2.1"), ("backend", "0.2.3")):
+            manifest = self.root / directory / "plugin.yaml"
+            manifest.parent.mkdir()
+            manifest.write_text(f"version: {version}\n")
 
     def notes(self, tag="v0.1.0", repo="example/integration"):
         return release.release_notes(self.root, tag, repo)
