@@ -19,12 +19,16 @@ class ModelContracts(unittest.TestCase):
         }
         self.lookup = Mock(return_value=65536)
         self.registration = Mock()
+        self.read_config = Mock(side_effect=lambda: self.config)
+        self.get_provider_env = Mock(side_effect=lambda name: self.secrets.get(name, ""))
         config = types.ModuleType("hermes_cli.config")
-        config.load_config_readonly = lambda: self.config
+        config.load_config_readonly = self.read_config
         secret = types.ModuleType("agent.web_search_provider")
-        secret.get_provider_env = lambda name: self.secrets.get(name, "")
+        secret.get_provider_env = self.get_provider_env
         metadata = types.ModuleType("agent.model_metadata")
         metadata._resolve_custom_endpoint_context_length = self.lookup
+        self.metadata_http = types.ModuleType("agent.model_metadata_http")
+        self.metadata_http.is_offline = Mock(return_value=False)
         providers = types.ModuleType("providers")
         providers.register_provider = self.registration
         base = types.ModuleType("providers.base")
@@ -40,6 +44,7 @@ class ModelContracts(unittest.TestCase):
                 "hermes_cli.config": config,
                 "agent.web_search_provider": secret,
                 "agent.model_metadata": metadata,
+                "agent.model_metadata_http": self.metadata_http,
                 "providers": providers,
                 "providers.base": base,
             },
@@ -86,6 +91,22 @@ class ModelContracts(unittest.TestCase):
         self.lookup.assert_not_called()
 
     def test_configured_endpoint_and_scoped_key_reach_native_context_resolver(self):
+        self.assertEqual(self.profile.get_model_context_length("auto"), 65536)
+        self.lookup.assert_called_once_with(
+            "auto", "https://gateway.example/v1", "profile-a", "omniroute"
+        )
+
+    def test_offline_context_defers_without_reading_config_or_credentials(self):
+        self.metadata_http.is_offline.return_value = True
+
+        self.assertIsNone(self.profile.get_model_context_length("auto"))
+        self.read_config.assert_not_called()
+        self.get_provider_env.assert_not_called()
+        self.lookup.assert_not_called()
+
+    def test_hermes_without_offline_helper_still_delegates_context_discovery(self):
+        del self.metadata_http.is_offline
+
         self.assertEqual(self.profile.get_model_context_length("auto"), 65536)
         self.lookup.assert_called_once_with(
             "auto", "https://gateway.example/v1", "profile-a", "omniroute"
