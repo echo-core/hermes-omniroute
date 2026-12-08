@@ -17,8 +17,8 @@ Hermes currently loads model providers separately from plugins that provide
 tools. The [unified plugin roadmap](docs/design.md#unified-plugin-roadmap)
 describes how the two packages will become one once Hermes ships support.
 
-Tested with **Hermes v0.23.1** and **OmniRoute 3.8.54**. Voice and video are outside
-this integration's current capabilities.
+Tested with **OmniRoute 3.8.54**. Voice and video are outside this integration's
+current capabilities.
 
 See the [v0.1.1 release notes](docs/releases/v0.1.1.md) for plugin versions,
 fixes and update instructions. The [changelog](CHANGELOG.md) lists earlier releases.
@@ -27,7 +27,7 @@ fixes and update instructions. The [changelog](CHANGELOG.md) lists earlier relea
 
 Before starting, have these ready:
 
-- A working Hermes installation with plugin support.
+- Hermes Agent **v0.23.1 or newer**.
 - Your OmniRoute HTTPS API URL, including `/v1`.
 - An OmniRoute API key allowed to use the models and endpoints you want.
 
