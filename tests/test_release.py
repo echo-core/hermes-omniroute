@@ -24,16 +24,19 @@ class ReleaseNotes(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for name in [
-            "docs/releases/v0.1.0.md",
-            "CHANGELOG.md",
-            "README.md",
-            "model-provider/plugin.yaml",
-            "backend/plugin.yaml",
-        ]:
+        for name in ("docs/releases/v0.1.0.md", "README.md"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, target)
+
+        # Keep the published release fixture independent of later version bumps.
+        changelog = (ROOT / "CHANGELOG.md").read_text()
+        first_release = changelog.index("## v0.1.0\n")
+        (self.root / "CHANGELOG.md").write_text(f"# Changelog\n\n{changelog[first_release:]}")
+        for directory, version in (("model-provider", "0.2.1"), ("backend", "0.2.3")):
+            manifest = self.root / directory / "plugin.yaml"
+            manifest.parent.mkdir()
+            manifest.write_text(f"version: {version}\n")
 
     def notes(self, tag="v0.1.0", repo="example/integration"):
         return release.release_notes(self.root, tag, repo)
@@ -296,6 +299,47 @@ class ReleaseNotes(unittest.TestCase):
                 release.validate_new_release(self.root, "v0.2.0", "b" * 40)
                 with self.assertRaisesRegex(ValueError, "new version"):
                     release.validate_new_release(self.root, "v0.1.0", "b" * 40)
+
+
+class ReleaseVisibility(unittest.TestCase):
+    def test_publication_visibility_retries_only_reads_and_preserves_result(self):
+        missing = urllib.error.HTTPError("https://api.github.com/", 404, "absent", {}, None)
+        expected = {"tag_name": "v0.1.0"}
+        with (
+            patch.object(
+                release, "fetch_release", side_effect=[missing, missing, expected]
+            ) as fetch,
+            patch.object(release.time, "sleep") as sleep,
+            patch.object(release, "request_tag") as write,
+        ):
+            self.assertIs(release.wait_for_release("example/integration", "v0.1.0"), expected)
+        self.assertEqual(fetch.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
+        write.assert_not_called()
+
+    def test_persistent_404_fails_after_bounded_read_retries(self):
+        missing = urllib.error.HTTPError("https://api.github.com/", 404, "absent", {}, None)
+        with (
+            patch.object(release, "fetch_release", side_effect=missing) as fetch,
+            patch.object(release.time, "sleep") as sleep,
+            self.assertRaises(urllib.error.HTTPError),
+        ):
+            release.wait_for_release("example/integration", "v0.1.0")
+        self.assertEqual(fetch.call_count, 6)
+        self.assertEqual(sum(call.args[0] for call in sleep.call_args_list), 60)
+
+    def test_other_api_errors_fail_immediately(self):
+        for status in [403, 429, 500]:
+            error = urllib.error.HTTPError("https://api.github.com/", status, "failed", {}, None)
+            with (
+                self.subTest(status=status),
+                patch.object(release, "fetch_release", side_effect=error) as fetch,
+                patch.object(release.time, "sleep") as sleep,
+                self.assertRaises(urllib.error.HTTPError),
+            ):
+                release.wait_for_release("example/integration", "v0.1.0")
+            fetch.assert_called_once()
+            sleep.assert_not_called()
 
 
 class ManualTagRequest(unittest.TestCase):

@@ -13,14 +13,15 @@ This repository installs **two plugins**:
 | `hermes-omniroute-provider` | Adds OmniRoute to the model picker, loads the gateway's model list and discovers context limits automatically. |
 | `hermes-omniroute-backend` | Adds Regular and Complex image generation, web search and page extraction. |
 
-Two entries are expected: Hermes currently loads model providers separately from
-plugins that provide tools. See the [design notes](docs/design.md) for details.
+Hermes currently loads model providers separately from plugins that provide
+tools. The [unified plugin roadmap](docs/design.md#unified-plugin-roadmap)
+describes how the two packages will become one once Hermes ships support.
 
 Tested with **Hermes v0.23.1** and **OmniRoute 3.8.54**. Voice and video are outside
 this integration's current capabilities.
 
-See the [changelog](CHANGELOG.md) and [first-release notes](docs/releases/v0.1.0.md)
-for the included plugin versions, fixes and compatibility limits.
+See the [v0.1.1 release notes](docs/releases/v0.1.1.md) for plugin versions,
+fixes and update instructions. The [changelog](CHANGELOG.md) lists earlier releases.
 
 ## Install
 
@@ -193,6 +194,8 @@ those accepted snapshots; updates do not wait for GitHub release publication.
 Bleeding-edge testing is an explicit choice: use the full commit SHA from `dev`
 with Hermes's `--ref` option. That install stays pinned until deliberately changed;
 `--ref dev` and release tag names are not supported in Hermes 0.23.1.
+See [Test the development version](docs/testing-dev.md) for choosing a checked
+commit, using a separate test profile, trying updates and returning to stable.
 
 Update both plugins in the same profile where you installed them:
 
