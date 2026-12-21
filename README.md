@@ -17,7 +17,7 @@ Hermes currently loads model providers separately from plugins that provide
 tools. The [unified plugin roadmap](docs/design.md#unified-plugin-roadmap)
 describes how the two packages will become one once Hermes ships support.
 
-See the [v0.1.1 release notes](docs/releases/v0.1.1.md) for plugin versions,
+See the [v0.1.2 release notes](docs/releases/v0.1.2.md) for plugin versions,
 fixes and update instructions. The [changelog](CHANGELOG.md) lists earlier releases.
 
 ## Install
