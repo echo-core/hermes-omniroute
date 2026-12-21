@@ -155,6 +155,8 @@ maintain a separate chat-model list or set a manual context limit.
 
 Regular uses Hermes's `image_generate` tool. Complex uses the additional
 `image_generate_complex` tool for detailed composition, text or demanding edits.
+In Hermes 1.0.8 Desktop and Webapp chats, Complex images appear as downloadable
+attachments when the reply finishes and remain visible when you reopen the chat.
 Both support reference images. PNG, JPEG and WebP uploads declare their actual
 content type, even if an attachment's filename has the wrong extension. The
 original image bytes are preserved; the plugin does not convert or rename source

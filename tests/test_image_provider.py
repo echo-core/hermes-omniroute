@@ -1,5 +1,6 @@
 import importlib.util
 import io
+import json
 import sys
 import types
 from pathlib import Path
@@ -23,6 +24,7 @@ def plugin(monkeypatch):
         resolve_aspect_ratio=lambda value: value,
     )
     module("agent.secret_scope", get_secret=lambda key: "synthetic-fixture")
+    module("hermes_constants", get_hermes_home=lambda: Path("/unused-fixture"))
     module(
         "plugins.image_gen._common",
         collect_source_images=lambda primary, refs, limit: (
@@ -129,6 +131,102 @@ def test_registration_adds_complex_without_overriding_builtin(plugin):
     assert registration["name"] == "image_generate_complex"
     assert registration.get("override", False) is False
     assert registration["schema"]["parameters"]["required"] == ["prompt"]
+
+
+@pytest.fixture
+def delivery(plugin, monkeypatch, tmp_path):
+    value, *_ = plugin
+    home = tmp_path / "test profile"
+    current_home = [home]
+    monkeypatch.setattr(sys.modules["hermes_constants"], "get_hermes_home", lambda: current_home[0])
+    image = home / "cache/generated/images/omniroute_complex_test.png"
+    image.parent.mkdir(parents=True)
+    image.write_bytes(b"synthetic-image")
+    media = types.ModuleType("gateway.platforms.base")
+    extract = Mock(return_value=([], ""))
+    media.BasePlatformAdapter = types.SimpleNamespace(extract_media=extract)
+    monkeypatch.setitem(sys.modules, media.__name__, media)
+    ctx = Mock()
+    value.register(ctx)
+    hooks = dict(call.args for call in ctx.register_hook.call_args_list)
+    return image, current_home, extract, hooks
+
+
+def test_complex_attachment_is_consumed_only_by_its_profile_session_and_turn(delivery):
+    image, current_home, _, hooks = delivery
+    remember = hooks["post_tool_call"]
+    attach = hooks["transform_llm_output"]
+    result = json.dumps({"success": True, "image": str(image)})
+    remember(
+        tool_name="image_generate_complex", result=result, status="ok", session_id="s", turn_id="t"
+    )
+
+    def finish(session="s", turn="t"):
+        return attach(
+            response_text="Complete.", platform="desktop", session_id=session, turn_id=turn
+        )
+
+    home = current_home[0]
+    current_home[0] = home.parent / "another-profile"
+    assert finish() is None
+    current_home[0] = home
+    assert finish(session="another-session") is None
+    assert finish(turn="another-turn") is None
+    assert finish() == f'Complete.\n\nMEDIA:"{image}"'
+    assert finish() is None
+
+
+@pytest.mark.parametrize(
+    "tool,status,success,path_type",
+    [
+        ("image_generate", "ok", True, "own"),
+        ("image_generate_complex", "error", True, "own"),
+        ("image_generate_complex", "ok", False, "own"),
+        ("image_generate_complex", "ok", True, "foreign"),
+        ("image_generate_complex", "ok", True, "symlink"),
+    ],
+)
+def test_delivery_ignores_regular_failure_and_files_outside_the_cache(
+    delivery, tmp_path, tool, status, success, path_type
+):
+    image, _, _, hooks = delivery
+    other = tmp_path / "other/cache/generated/images/omniroute_complex_foreign.png"
+    other.parent.mkdir(parents=True)
+    other.write_bytes(b"other-image")
+    link = image.with_name("omniroute_complex_symlink.png")
+    link.symlink_to(other)
+    path = {"own": image, "foreign": other, "symlink": link}[path_type]
+    hooks["post_tool_call"](
+        tool_name=tool,
+        result={"success": success, "image": str(path)},
+        status=status,
+        session_id="s",
+        turn_id="t",
+    )
+    assert (
+        hooks["transform_llm_output"](
+            response_text="Complete.", platform="desktop", session_id="s", turn_id="t"
+        )
+        is None
+    )
+
+
+def test_delivery_uses_existing_native_attachment_once(delivery):
+    image, _, extract, hooks = delivery
+    result = {"success": True, "image": str(image)}
+    hooks["post_tool_call"](
+        tool_name="image_generate_complex", result=result, status="ok", session_id="s", turn_id="t"
+    )
+    extract.return_value = ([(str(image), False)], "Complete.")
+    assert (
+        hooks["transform_llm_output"](
+            response_text=f"Complete.\n\nMEDIA:{image}",
+            platform="desktop",
+            session_id="s",
+            turn_id="t",
+        )
+        is None
+    )
 
 
 @pytest.mark.parametrize(
