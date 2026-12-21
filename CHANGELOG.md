@@ -7,6 +7,25 @@ contents; publication is recorded in GitHub Releases.
 
 ## Unreleased
 
+## v0.1.2
+
+| Plugin | Version |
+| --- | --- |
+| `hermes-omniroute-provider` | 0.2.2 |
+| `hermes-omniroute-backend` | 0.2.4 |
+
+### Fixed
+
+- Display Complex images inline in completed Hermes 1.0.8 Desktop and Webapp
+  replies. The image remains downloadable when you reopen the chat.
+
+### Documentation
+
+- List the minimum Hermes Agent and OmniRoute versions in the installation
+  requirements.
+
+See the [v0.1.2 release notes](docs/releases/v0.1.2.md) for update instructions.
+
 ## v0.1.1
 
 | Plugin | Version |

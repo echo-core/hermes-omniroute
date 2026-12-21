@@ -17,17 +17,15 @@ Hermes currently loads model providers separately from plugins that provide
 tools. The [unified plugin roadmap](docs/design.md#unified-plugin-roadmap)
 describes how the two packages will become one once Hermes ships support.
 
-Tested with **Hermes v0.23.1** and **OmniRoute 3.8.54**. Voice and video are outside
-this integration's current capabilities.
-
-See the [v0.1.1 release notes](docs/releases/v0.1.1.md) for plugin versions,
+See the [v0.1.2 release notes](docs/releases/v0.1.2.md) for plugin versions,
 fixes and update instructions. The [changelog](CHANGELOG.md) lists earlier releases.
 
 ## Install
 
 Before starting, have these ready:
 
-- A working Hermes installation with plugin support.
+- Hermes Agent **v0.23.1 or newer**.
+- OmniRoute **v3.8.54 or newer**.
 - Your OmniRoute HTTPS API URL, including `/v1`.
 - An OmniRoute API key allowed to use the models and endpoints you want.
 
@@ -157,6 +155,8 @@ maintain a separate chat-model list or set a manual context limit.
 
 Regular uses Hermes's `image_generate` tool. Complex uses the additional
 `image_generate_complex` tool for detailed composition, text or demanding edits.
+In Hermes 1.0.8 Desktop and Webapp chats, Complex images appear as downloadable
+attachments when the reply finishes and remain visible when you reopen the chat.
 Both support reference images. PNG, JPEG and WebP uploads declare their actual
 content type, even if an attachment's filename has the wrong extension. The
 original image bytes are preserved; the plugin does not convert or rename source
