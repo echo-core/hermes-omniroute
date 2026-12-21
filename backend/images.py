@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 import logging
 import time
+from collections import OrderedDict
 from contextlib import ExitStack
+from pathlib import Path
+from threading import Lock
 from urllib.parse import urlsplit
 
 from agent.image_gen_provider import (
@@ -26,6 +29,7 @@ log = logging.getLogger(__name__)
 PROVIDER = "omniroute-images"
 REGULAR = "codex/gpt-image-2.5-flare"
 COMPLEX = "codex/gpt-image-2.5-sunburst"
+COMPLEX_TOOL = "image_generate_complex"
 
 
 def settings():
@@ -219,6 +223,74 @@ class OmniRouteImages(ImageGenProvider):
             return fail(message + ". No automatic retry after ambiguous failures.", kind)
 
 
+def _register_complex_delivery(ctx):
+    from hermes_constants import get_hermes_home
+
+    # A turn can end before the final-text hook runs (for example, on stop).
+    # Bound pending turns and never reuse an image in a later turn.
+    pending = OrderedDict()
+    lock = Lock()
+
+    def remember(*, tool_name, result, status=None, session_id=None, turn_id=None):
+        if tool_name != COMPLEX_TOOL or status != "ok" or not session_id or not turn_id:
+            return
+        try:
+            payload = json.loads(result) if isinstance(result, str) else result
+        except ValueError:
+            return
+        if not isinstance(payload, dict) or payload.get("success") is not True:
+            return
+        image = payload.get("image")
+        if not isinstance(image, str) or any(char in image for char in "\x00\r\n"):
+            return
+        home = get_hermes_home().resolve()
+        path = Path(image)
+        if not path.is_absolute():
+            return
+        try:
+            path = path.resolve(strict=True)
+        except (OSError, RuntimeError):
+            return
+        if (
+            path.parent != home / "cache/generated/images"
+            or not path.name.startswith("omniroute_complex_")
+            or path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+            or not path.is_file()
+        ):
+            return
+        with lock:
+            key = (home, session_id, turn_id)
+            pending.setdefault(key, {})[str(path)] = None
+            pending.move_to_end(key)
+            if len(pending) > 128:
+                pending.popitem(last=False)
+
+    def attach(*, response_text, platform, session_id, turn_id=None):
+        if not turn_id:
+            return
+        key = (get_hermes_home().resolve(), session_id, turn_id)
+        with lock:
+            images = pending.pop(key, ())
+        # Desktop and Webapp use the same native MEDIA renderer. Leave the
+        # messaging adapters' own media collection and delivery untouched.
+        if platform != "desktop" or not images:
+            return
+
+        from gateway.platforms.base import BasePlatformAdapter
+
+        delivered = {path for path, _ in BasePlatformAdapter.extract_media(response_text)[0]}
+        tags = []
+        for image in images:
+            quote = next((char for char in ('"', "'", "`") if char not in image), None)
+            if image not in delivered and quote:
+                tags.append(f"MEDIA:{quote}{image}{quote}")
+        if tags:
+            return "\n\n".join((response_text.rstrip(), *tags))
+
+    ctx.register_hook("post_tool_call", remember)
+    ctx.register_hook("transform_llm_output", attach)
+
+
 def register(ctx):
     provider = OmniRouteImages()
     ctx.register_image_gen_provider(provider)
@@ -238,18 +310,19 @@ def register(ctx):
         )
 
     ctx.register_tool(
-        name="image_generate_complex",
+        name=COMPLEX_TOOL,
         toolset="image_gen",
         handler=complex_image,
         check_fn=provider.is_available,
         requires_env=[],
         schema={
-            "name": "image_generate_complex",
+            "name": COMPLEX_TOOL,
             "description": (
                 "Generate or edit a complex image with OmniRoute Sunburst. Use for demanding composition, "
                 "precise typography, final quality or difficult preservation edits. Respect an explicit complex "
-                "request. For routine images use image_generate (Regular/Flare). Returns the same native image "
-                "attachment as image_generate; never change config or call image APIs from the terminal."
+                "request. For routine images use image_generate (Regular/Flare). In Desktop and Webapp chat, "
+                "summarize the result without linking to the local file. Never change config or call image "
+                "APIs from the terminal."
             ),
             "parameters": {
                 "type": "object",
@@ -270,3 +343,4 @@ def register(ctx):
             },
         },
     )
+    _register_complex_delivery(ctx)
